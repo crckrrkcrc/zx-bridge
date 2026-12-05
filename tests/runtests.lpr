@@ -11,9 +11,10 @@ var
   App: TTestRunner;
 
 begin
-  { Same conversion-codepage setup as zxbridge.lpr: UTF-8 config/JSON
-    strings must not be transcoded to the system ANSI codepage. }
+  { Match zxbridge.lpr for both JSON strings and filesystem paths. }
   SetMultiByteConversionCodePage(CP_UTF8);
+  SetMultiByteFileSystemCodePage(CP_UTF8);
+  SetMultiByteRTLFileSystemCodePage(CP_UTF8);
   App := TTestRunner.Create(nil);
   try
     App.Initialize;
