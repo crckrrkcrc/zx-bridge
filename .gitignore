@@ -1,0 +1,16 @@
+/.tmp/
+/out/
+/build/
+/bin/*
+!/bin/zxbridge.exe
+/config/zxbridge.json
+/tests/.tmp/
+/tests/atomic/
+__pycache__/
+*.o
+*.ppu
+link*.res
+*.vhd
+*.vhdx
+*.rom
+*.trd

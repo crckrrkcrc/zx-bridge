@@ -1,0 +1,9 @@
+{
+  "name": "Press Enter on the Spectrum",
+  "steps": [
+    {"action":"focus"},
+    {"action":"down","key":"ZX_ENTER"},
+    {"action":"delay","ms":350},
+    {"action":"up","key":"ZX_ENTER"}
+  ]
+}

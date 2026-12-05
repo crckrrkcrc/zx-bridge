@@ -1,0 +1,22 @@
+name: Windows bridge
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Free Pascal 3.2.2 (Win32 and Win64)
+        shell: pwsh
+        run: |
+          $uri = 'https://downloads.freepascal.org/fpc/dist/3.2.2/i386-win32/fpc-3.2.2.win32.and.win64.exe'
+          $installer = Join-Path $env:RUNNER_TEMP 'fpc-installer.exe'
+          Invoke-WebRequest $uri -OutFile $installer
+          if ((Get-FileHash $installer).Hash -ne '8c255390544b051388b577eb61c6191a04883264afe0e3369b3600a56daf7bde') { throw 'FPC checksum mismatch' }
+          $process = Start-Process $installer -ArgumentList '/VERYSILENT','/NORESTART','/TYPE=full','/DIR=C:\FPC\3.2.2' -Wait -PassThru -WindowStyle Hidden
+          if ($process.ExitCode) { throw "FPC setup exited with $($process.ExitCode)" }
+          'C:\FPC\3.2.2\bin\i386-win32' >> $env:GITHUB_PATH
+      - run: .\tools\build.bat
+      - run: .\tools\test.bat
+      - run: .\tools\check-cli.ps1

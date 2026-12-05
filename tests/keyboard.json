@@ -1,0 +1,20 @@
+{
+  "name": "Spectrum guest reacts to Enter",
+  "timeoutMs": 15000,
+  "steps": [
+    {"cmd":"launch","file":"tests/fixtures/keyboard.sna","waitWindow":true},
+    {"cmd":"focus"},
+    {"cmd":"wait-image","golden":"tests/golden/before-enter.png","crop":[312,232,312,232],"timeoutMs":5000},
+    {"cmd":"keys","keys":["Enter"],"holdMs":350},
+    {"cmd":"wait-image","golden":"tests/golden/after-enter.png","crop":[312,232,312,232],"timeoutMs":5000},
+    {"cmd":"reset"},
+    {"cmd":"focus"},
+    {"cmd":"wait-image","golden":"tests/golden/before-enter.png","crop":[312,232,312,232],"timeoutMs":5000},
+    {"cmd":"macro","file":"tests/fixtures/enter-macro.json"},
+    {"cmd":"wait-image","golden":"tests/golden/after-enter.png","crop":[312,232,312,232],"timeoutMs":5000},
+    {"cmd":"load","file":"tests/fixtures/keyboard.sna"},
+    {"cmd":"focus"},
+    {"cmd":"wait-image","golden":"tests/golden/before-enter.png","crop":[312,232,312,232],"timeoutMs":5000},
+    {"cmd":"kill"}
+  ]
+}

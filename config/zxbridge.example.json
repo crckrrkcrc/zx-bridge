@@ -1,0 +1,55 @@
+{
+  "defaultProfile": "spectrum",
+  "profiles": {
+    "spectrum": {
+      "reset": {
+        "method": "restart_last_file"
+      },
+      "adapter": "generic-window",
+      "emulator": {
+        "exe": "C:/Emulators/UnrealSpeccy/emul.exe",
+        "workingDir": "C:/Emulators/UnrealSpeccy",
+        "arguments": [
+          "-i",
+          "unreal.ini",
+          "{file}"
+        ],
+        "windowTitle": "UnrealSpeccy"
+      },
+      "capture": {
+        "mode": "gdi",
+        "region": "client",
+        "format": "png",
+        "crop": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "input": {
+        "method": "sendinput_scancode",
+        "delayMs": 80,
+        "holdMs": 30,
+        "keyMap": {
+          "ZX_CAPS": "Shift",
+          "ZX_SYMBOL": "Ctrl",
+          "ZX_ENTER": "Enter",
+          "ZX_SPACE": "Space"
+        }
+      },
+      "output": {
+        "dir": "out",
+        "stateFile": "out/state.json",
+        "reportFile": "out/report.json"
+      },
+      "external": {
+        "tesseract": "",
+        "ffmpeg": ""
+      },
+      "ocr": {
+        "enabled": false
+      }
+    }
+  }
+}
