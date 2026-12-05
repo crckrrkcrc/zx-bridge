@@ -14,7 +14,7 @@ function FocusTarget(const W: TWindowInfo): Boolean;
 function ReadObject(const Path: String): TJSONObject;
 
 implementation
-uses Math, jsonparser, winutils, state;
+uses Math, jsonparser, winutils, state, virtualdesktops;
 
 procedure Invalid(const Msg: String);
 begin
@@ -85,6 +85,7 @@ end;
 
 function FocusTarget(const W: TWindowInfo): Boolean;
 begin
+  RequireVisibleDesktop(W.Hwnd);
   if IsIconic(W.Hwnd) then ShowWindowAsync(W.Hwnd, SW_RESTORE);
   if GetForegroundWindow <> W.Hwnd then SetForegroundWindow(W.Hwnd);
   Result := GetForegroundWindow = W.Hwnd;

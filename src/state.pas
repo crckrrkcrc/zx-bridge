@@ -27,6 +27,7 @@ type
     Exe: String;        { UTF-8 absolute path of the started executable }
     FileName: String;   { file passed to the emulator at launch, or '' }
     Hwnd: Int64;        { emulator window handle, 0 when unknown }
+    DesktopName: String;
     StartedAt: String;  { ISO-8601 UTC }
   end;
 
@@ -103,6 +104,7 @@ begin
     St.Pid := DWORD(PidData.AsInt64);
     St.FileName := Obj.Get('file', '');
     St.Hwnd := Obj.Get('hwnd', Int64(0));
+    St.DesktopName := Obj.Get('desktop', '');
     St.StartedAt := Obj.Get('startedAt', '');
     Result := True;
   finally
@@ -122,6 +124,7 @@ begin
       Obj.Add('file', St.FileName);
     if St.Hwnd <> 0 then
       Obj.Add('hwnd', St.Hwnd);
+    if St.DesktopName<>'' then Obj.Add('desktop',St.DesktopName);
     Obj.Add('startedAt', St.StartedAt);
   except
     Obj.Free;

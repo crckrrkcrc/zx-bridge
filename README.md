@@ -20,6 +20,20 @@ ZXBridge управляет Windows-версией UnrealSpeccy из коман�
 .\bin\zxbridge.exe kill --json
 ~~~
 
+## Отдельный рабочий стол в Win+Tab
+
+На Windows 11 24H2 (сборка 26100.2605 или новее) запустите эмулятор на столе с выбранным именем.
+
+```powershell
+.\bin\zxbridge.exe launch --desktop ZXBridge --file tests/fixtures/keyboard.sna --json
+```
+
+ZXBridge ждёт появления окна и переносит его на стол `ZXBridge`. При первом запуске мост создаёт стол, следующие запуски используют то же имя. В ответе `desktop` содержит имя стола, `window.hwnd` — дескриптор размещённого окна. Рабочий стол выбирается вручную через **Win+Tab**. Окно эмулятора может кратко появиться на исходном столе при запуске.
+
+Для постоянной настройки добавьте `"desktop": "ZXBridge"` в объект `emulator` вашего профиля. Параметр `--desktop` переопределяет имя при запуске. `reset` и `load` используют стол записанного сеанса. Для ввода и обычных снимков сначала переключитесь на стол эмулятора. При попытке захвата GDI скрытого окна мост вернёт `DESKTOP_INACTIVE`. Завершить сеанс командой `kill` можно с любого стола. Сам стол остаётся в Win+Tab.
+
+Для этой функции держите `VirtualDesktopAccessor.dll` рядом с `zxbridge.exe`. В комплекте версия для Windows 11 от 16 декабря 2024 года. [Исходники и выпуск VirtualDesktopAccessor](https://github.com/Ciantic/VirtualDesktopAccessor/releases/tag/2024-12-16-windows11) · [Лицензия MIT](vendor/VirtualDesktopAccessor/LICENSE.txt)
+
 ## Сборка и проверка
 
 Для сборки нужны Free Pascal 3.2.2+ с поддержкой Win64, пакеты FCL и команда `fpc` в PATH.

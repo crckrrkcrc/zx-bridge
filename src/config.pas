@@ -44,6 +44,7 @@ type
     EmulatorExe: String;         { absolute path after AD-7 resolution }
     EmulatorWorkingDir: String;  { absolute; defaults to the exe directory }
     EmulatorWindowTitle: String;
+    EmulatorDesktop: String;
     ResetMethod: String;
     { capture }
     CaptureMode: String;         { default gdi }
@@ -221,6 +222,7 @@ begin
   if Emu = nil then
     ConfigError('Profile is missing the emulator section.');
   Cfg.EmulatorExe := Trim(StrOf(Emu, 'exe', ''));
+  Cfg.EmulatorDesktop := Trim(StrOf(Emu, 'desktop', ''));
   Cfg.EmulatorWindowTitle := Trim(StrOf(Emu, 'windowTitle', ''));
   if Cfg.EmulatorExe = '' then
     ConfigError('Required config field missing: emulator.exe (spec 7.2).');

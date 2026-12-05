@@ -31,6 +31,7 @@ type
   { Fully resolved launch parameters, ready for validation/spawn. }
   TLaunchParams = record
     Exe: String;         { absolute }
+    DesktopName: String;
     FileName: String;    { absolute, '' when no --file }
     RawArgs: String;     { verbatim --args tail, '' when built from config }
     Args: TStringList;   { final argument list when RawArgs is '' }
@@ -68,7 +69,7 @@ procedure RegisterProcessCommands;
 implementation
 
 uses
-  Windows, Math, md5, windowmgr, processmgr, state, winutils, keyboard;
+  Windows, Math, md5, windowmgr, processmgr, state, winutils, keyboard, virtualdesktops;
 
 const
   WAIT_POLL_MS = 250;  { spec 16.3 }
@@ -108,6 +109,12 @@ begin
   LP.Args := nil;
   LP.WaitMs := 0;
 
+  LP.DesktopName := Cfg.EmulatorDesktop;
+  if OptFlag('desktop') then begin
+    LP.DesktopName := OptValue('desktop');
+    if LP.DesktopName='' then raise EZxError.Create('INVALID_ARGUMENTS','Expected a desktop name.',ZX_EXIT_INVALID_ARGS);
+  end;
+
   LP.Exe := OptValue('exe');
   if LP.Exe = '' then
     LP.Exe := Cfg.EmulatorExe  { already absolute (config AD-7) }
@@ -131,7 +138,7 @@ begin
   else
     LP.WorkDir := ExpandFileName(V);
 
-  LP.WaitWindow := OptFlag('wait-window');
+  LP.WaitWindow := OptFlag('wait-window') or (LP.DesktopName<>'');
   LP.Reuse := OptFlag('reuse');
   if (Opts <> nil) and (Opts.IndexOfName('wait-ms') >= 0) then
     ParsePositiveMs('wait-ms', OptValue('wait-ms'), LP.WaitMs);
@@ -200,6 +207,7 @@ begin
           Arr.Add(LP.Args[I]);
     end;
     Obj.Add('workdir', LP.WorkDir);
+    if LP.DesktopName<>'' then Obj.Add('desktop',LP.DesktopName);
   except
     Obj.Free;
     raise;
@@ -208,13 +216,14 @@ begin
 end;
 
 procedure WriteLaunchState(const StatePath: String; Pid: DWORD;
-  const Exe, FileName: String; Hwnd: Int64);
+  const Exe, FileName, DesktopName: String; Hwnd: Int64);
 var
   St: TBridgeState;
 begin
   St.Pid := Pid;
   St.Exe := Exe;
   St.FileName := FileName;
+  St.DesktopName := DesktopName;
   St.Hwnd := Hwnd;
   St.StartedAt := IsoNowUtc;
   SaveState(StatePath, St);
@@ -241,8 +250,8 @@ end;
 
 procedure CheckLaunchOpts(Opts: TStrings);
 const
-  KNOWN_OPTS: array[0..6] of String =
-    ('exe', 'file', 'args', 'workdir', 'wait-window', 'wait-ms', 'reuse');
+  KNOWN_OPTS: array[0..7] of String =
+    ('exe', 'file', 'args', 'workdir', 'wait-window', 'wait-ms', 'reuse', 'desktop');
 var
   I, J: Integer;
   Known: Boolean;
@@ -263,13 +272,13 @@ begin
     if not Known then
       raise EZxError.Create('INVALID_ARGUMENTS',
         'Unknown option for launch: --' + Name, ZX_EXIT_INVALID_ARGS,
-        ['Known options: --exe, --file, --args, --workdir, --wait-window, --wait-ms, --reuse.']);
+        ['Known options: --exe, --file, --args, --workdir, --wait-window, --wait-ms, --reuse, --desktop.']);
   end;
 end;
 
 { Finds an already running emulator (--reuse): a visible window matching
   the configured title whose process exe equals the launch exe. }
-function FindReusableWindow(const Exe, TitleSubstring: String;
+function FindReusableWindow(const Exe, TitleSubstring, DesktopName: String;
   out W: TWindowInfo): Boolean;
 var
   Wins: TWindowArray;
@@ -279,7 +288,8 @@ begin
   Wins := CollectWindows(True);
   for I := 0 to High(Wins) do
     if Wins[I].Visible and TitleMatches(Wins[I].Title, TitleSubstring) and
-       ProcessExeMatches(Wins[I].Pid, Exe) then
+       ProcessExeMatches(Wins[I].Pid, Exe) and
+       ((DesktopName='') or WindowOnNamedDesktop(Wins[I].Hwnd,DesktopName)) then
     begin
       W := Wins[I];
       Exit(True);
@@ -308,7 +318,7 @@ begin
       raise EZxError.Create('INVALID_ARGUMENTS',
         'launch takes no positional arguments, got: ''' + Ctx.Args[I] + '''',
         ZX_EXIT_INVALID_ARGS,
-        ['Options: --exe, --file, --args, --workdir, --wait-window, --wait-ms, --reuse.']);
+        ['Options: --exe, --file, --args, --workdir, --wait-window, --wait-ms, --reuse, --desktop.']);
   CheckLaunchOpts(Ctx.Opts);
 
   ResolveLaunchParams(Ctx.Opts, Ctx.Config, LP);
@@ -320,8 +330,9 @@ begin
 
     { --reuse: an already running instance of the same exe with a matching
       window wins over starting a new process (spec 6.5). }
+    if (LP.DesktopName<>'') and not Ctx.Globals.DryRun then CheckDesktopSupport;
     if LP.Reuse and not Ctx.Globals.DryRun and
-       FindReusableWindow(LP.Exe, Ctx.Config.EmulatorWindowTitle, W) then
+       FindReusableWindow(LP.Exe, Ctx.Config.EmulatorWindowTitle, LP.DesktopName, W) then
     begin
       Result := TJSONObject.Create;
       try
@@ -329,6 +340,7 @@ begin
         Result.Add('exe', ProcessExePath(W.Pid));
         Result.Add('window', WindowJson(W));
         Result.Add('reused', True);
+        if LP.DesktopName<>'' then Result.Add('desktop',LP.DesktopName);
       except
         Result.Free;
         raise;
@@ -361,47 +373,58 @@ begin
       { State is written before any window wait: even when the window
         never appears, kill can find and stop this process (AD-8). }
       try
-        WriteLaunchState(Ctx.Config.StateFile, Started.Pid, LP.Exe, LP.FileName, 0);
+        WriteLaunchState(Ctx.Config.StateFile, Started.Pid, LP.Exe, LP.FileName, LP.DesktopName, 0);
       except
         TerminateProcess(Started.ProcessHandle,1);
         raise;
       end;
 
-      if LP.WaitMs > 0 then
-        Sleep(LP.WaitMs);
+      try
+        if LP.WaitMs > 0 then
+          Sleep(LP.WaitMs);
 
-      HaveWindow := False;
-      if LP.WaitWindow then
-      begin
-        { Poll at 250 ms (spec 16.3) until the emulator window shows up or
-          the global timeout expires. Monotonic clock (plan C5 pattern). }
-        repeat
-          if FindProcessWindow(Started.Pid, Ctx.Config.EmulatorWindowTitle, W) then
-          begin
-            HaveWindow := True;
-            Break;
-          end;
-          NowMs := GetTickCount64;
-          if NowMs>=Deadline then Break;
-          Sleep(Math.Min(QWord(WAIT_POLL_MS),Deadline-NowMs));
-        until False;
-        if not HaveWindow then
-          raise EZxError.Create('WAIT_TIMEOUT',
-            'Emulator window did not appear within ' +
-            IntToStr(Ctx.Globals.TimeoutMs) + ' ms (pid ' +
-            IntToStr(Started.Pid) + ').', ZX_EXIT_TIMEOUT,
-            ['The process was started; stop it with: kill --json',
-             'Check the window title: zxbridge.exe list-windows --json',
-             'Increase --timeout-ms or check emulator.windowTitle in the config.']);
-        { Refresh the state file with the window handle. }
-        WriteLaunchState(Ctx.Config.StateFile, Started.Pid, LP.Exe,
-          LP.FileName, Int64(W.Hwnd));
+        HaveWindow := False;
+        if LP.WaitWindow then
+        begin
+          { Poll at 250 ms (spec 16.3) until the emulator window shows up or
+            the global timeout expires. Monotonic clock (plan C5 pattern). }
+          repeat
+            if FindProcessWindow(Started.Pid, Ctx.Config.EmulatorWindowTitle, W) then
+            begin
+              HaveWindow := True;
+              Break;
+            end;
+            NowMs := GetTickCount64;
+            if NowMs>=Deadline then Break;
+            Sleep(Math.Min(QWord(WAIT_POLL_MS),Deadline-NowMs));
+          until False;
+          if not HaveWindow then
+            raise EZxError.Create('WAIT_TIMEOUT',
+              'Emulator window did not appear within ' +
+              IntToStr(Ctx.Globals.TimeoutMs) + ' ms (pid ' +
+              IntToStr(Started.Pid) + ').', ZX_EXIT_TIMEOUT,
+              ['The process was started; stop it with: kill --json',
+               'Check the window title: zxbridge.exe list-windows --json',
+               'Increase --timeout-ms or check emulator.windowTitle in the config.']);
+          if LP.DesktopName<>'' then PlaceOnDesktop(W.Hwnd,LP.DesktopName,Deadline);
+          { Refresh the state file with the window handle. }
+          WriteLaunchState(Ctx.Config.StateFile, Started.Pid, LP.Exe,
+            LP.FileName, LP.DesktopName, Int64(W.Hwnd));
+        end;
+      except
+        { Keep the normal timeout/kill contract for ordinary launches. If a
+          named placement fails, clean up only the process just spawned. }
+        if (LP.DesktopName<>'') and
+           (TerminateAndWaitChecked(Started.Pid,LP.Exe) or not ProcessExists(Started.Pid)) then
+          DeleteState(Ctx.Config.StateFile);
+        raise;
       end;
 
       Result := TJSONObject.Create;
       try
         Result.Add('pid', Int64(Started.Pid));
         Result.Add('exe', LP.Exe);
+        if LP.DesktopName<>'' then Result.Add('desktop',LP.DesktopName);
         if LP.FileName <> '' then
           Result.Add('file', LP.FileName);
         if HaveWindow then
@@ -584,13 +607,18 @@ begin
     Child := C; Child.Opts := Options;
     Options.Values['file'] := FileName;
     Options.Values['wait-window'] := '1';
+    if HaveState and (St.DesktopName<>'') then Options.Values['desktop'] := St.DesktopName;
     ResolveLaunchParams(Options,C.Config,LP);
-    try ValidateLaunchPaths(LP); finally FreeLaunchParams(LP); end;
+    try
+      ValidateLaunchPaths(LP);
+      if (LP.DesktopName<>'') and not C.Globals.DryRun then CheckDesktopSupport;
+    finally FreeLaunchParams(LP); end;
     if HaveState and not C.Globals.DryRun then begin
       Options.Clear;
       Killed := CmdKill(Child); Killed.Free;
       Options.Values['file'] := FileName;
       Options.Values['wait-window'] := '1';
+      if St.DesktopName<>'' then Options.Values['desktop'] := St.DesktopName;
     end;
     Result := CmdLaunch(Child);
     Result.Add('method','restart_last_file');

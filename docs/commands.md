@@ -10,6 +10,7 @@
 | `doctor --json` | `{"ok":true,"checks":{"input":"ok","capture":"ok","dpi":"ok"}}` | `4 / WINDOW_NOT_FOUND` при закрытом окне. Результаты остальных проверок остаются в `checks` |
 | `list-windows --title UnrealSpeccy --json` | `{"ok":true,"windows":[{"hwnd":9204,"title":"UnrealSpeccy","pid":2100}]}` | `2 / INVALID_ARGUMENTS` при неизвестной опции. Пустая выборка возвращает `windows: []` с кодом 0 |
 | `launch --file tests/fixtures/keyboard.sna --wait-window` | `{"ok":true,"pid":2100,"window":{"hwnd":9204,"title":"UnrealSpeccy"}}` | `5 / LAUNCH_FAILED` для отсутствующего образа, `8 / WAIT_TIMEOUT` при ожидании окна |
+| `launch --desktop ZXBridge --file tests/fixtures/keyboard.sna` | `{"ok":true,"pid":2100,"desktop":"ZXBridge","window":{"hwnd":9204,"title":"UnrealSpeccy"}}` | `5 / VIRTUAL_DESKTOP_FAILED` при недоступности API виртуальных столов |
 | `focus --pid 2100 --wait-ms 500` | `{"ok":true,"pid":2100,"focused":true}` | `8 / WAIT_TIMEOUT` по истечении ожидания. При отказе Windows передать фокус проверьте `focused` и `warning` |
 | `wait-window --title UnrealSpeccy --timeout-ms 5000` | `{"ok":true,"hwnd":9204,"title":"UnrealSpeccy"}` | `8 / WAIT_TIMEOUT` |
 | `reset --json` | `{"ok":true,"method":"restart_last_file","pid":2200}` или `{"ok":true,"method":"keys","sent":["Shift+F12"]}` | `1 / STATE_INVALID` для перезапуска без записанного сеанса, `7 / INPUT_FAILED` при отказе ввода в режиме клавиш |

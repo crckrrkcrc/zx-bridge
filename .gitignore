@@ -3,6 +3,7 @@
 /build/
 /bin/*
 !/bin/zxbridge.exe
+!/bin/VirtualDesktopAccessor.dll
 /config/zxbridge.json
 /tests/.tmp/
 /tests/atomic/

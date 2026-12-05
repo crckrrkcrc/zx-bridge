@@ -10,7 +10,7 @@ function ScreenText(var C: TCommandContext): TJSONObject;
 
 implementation
 uses Math, FPReadPNG, FPWritePNG, FPReadBMP, FPWriteBMP, FPReadJPEG, FPWriteJPEG,
-  desktop, winutils, RegExpr, Process;
+  desktop, virtualdesktops, winutils, RegExpr, Process;
 
 type
   TPixel = packed record B,G,R,A: Byte end;
@@ -50,6 +50,7 @@ begin
   Region := Opt(C,'region',C.Config.CaptureRegion);
   Mode := Opt(C,'capture-mode',C.Config.CaptureMode);
   if (Mode <> 'gdi') and (Mode <> 'printwindow') then Invalid('Unknown capture mode: '+Mode);
+  if Mode='gdi' then RequireVisibleDesktop(W.Hwnd);
   Flags := 0;
   if Region = 'client' then begin
     if not GetClientRect(W.Hwnd,R) then CaptureError('GetClientRect failed');
